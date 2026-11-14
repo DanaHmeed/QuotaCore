@@ -6,8 +6,6 @@ import { plansRouter } from "./routes/plans.js";
 import { usageRouter } from "./routes/usage.js";
 import { usersRouter } from "./routes/users.js";
 
-// The app is built here and started in server.ts, so tests can import it
-// without opening a port.
 export const app = express();
 
 app.use(express.json());
@@ -22,7 +20,6 @@ app.use("/users", usersRouter);
 app.use("/plans", plansRouter);
 app.use("/usage", usageRouter);
 
-// Unknown routes get a JSON 404 instead of Express's default HTML page.
 app.use((_req, res) => {
   res.status(404).json({ error: "Not found" });
 });
@@ -33,7 +30,6 @@ const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
     return;
   }
 
-  // Malformed JSON body.
   if (err instanceof SyntaxError && "body" in err) {
     res.status(400).json({ error: "Invalid JSON body" });
     return;

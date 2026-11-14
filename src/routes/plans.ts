@@ -7,6 +7,7 @@ export const plansRouter = Router();
 
 plansRouter.use(authenticateAccount);
 
+// sql query fragment with camelCase aliases with JSON response
 const PLAN_COLUMNS = `
   id,
   name,
@@ -26,7 +27,7 @@ const isValidAllowance = (v: unknown): v is number =>
 const isValidMaxPerRequest = (v: unknown): v is number =>
   typeof v === "number" && Number.isSafeInteger(v) && v > 0;
 
-// GET /plans?type=account|user — predefined plans + this account's custom plans
+// GET /plans
 plansRouter.get("/", async (req, res) => {
   const accountId = res.locals.account.id;
   const type = req.query.type;
@@ -88,7 +89,7 @@ plansRouter.get("/:id", async (req, res) => {
   }
 });
 
-// POST /plans — create a custom plan owned by the authenticated account
+// POST /plans 
 plansRouter.post("/", async (req, res) => {
   const accountId = res.locals.account.id;
   const { name, planType, monthlyAllowance, maxUnitsPerRequest } =
@@ -139,7 +140,7 @@ plansRouter.post("/", async (req, res) => {
   }
 });
 
-// PATCH /plans/:id — update name and/or limits of a custom plan
+// PATCH /plans/:id 
 plansRouter.patch("/:id", async (req, res) => {
   const accountId = res.locals.account.id;
   const planId = req.params.id;
@@ -173,7 +174,6 @@ plansRouter.patch("/:id", async (req, res) => {
   }
 
   try {
-    // Distinguish "read-only predefined plan" from "not yours / not found".
     const existing = await pool.query(
       `SELECT is_predefined, owner_account_id FROM plans WHERE id = $1`,
       [planId]
@@ -190,6 +190,7 @@ plansRouter.patch("/:id", async (req, res) => {
       res.status(403).json({ error: "Predefined plans are read-only" });
       return;
     }
+
 
     const result = await pool.query(
       `
@@ -209,7 +210,13 @@ plansRouter.patch("/:id", async (req, res) => {
         monthlyAllowance ?? null,
         maxUnitsPerRequest ?? null,
       ]
+      
     );
+    if (result.rowCount === 0) {
+      res.status(404).json({ error: "Plan not found" });
+      return;
+    }
+
 
     res.status(200).json({
       message: "Plan updated",
