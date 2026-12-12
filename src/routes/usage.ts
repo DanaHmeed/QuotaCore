@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { authenticateAccount } from "../middleware/authenticateAccount.js";
 import { consumeUnits } from "../services/consume.js";
+import { reserveUnits } from "../services/reserve.js";
 import {
   decodeCursor,
   getAccountUsage,
@@ -71,6 +72,62 @@ usageRouter.post("/consume", async (req, res) => {
     });
   } catch (error) {
     console.error("Consumption failed:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// POST /usage/reserve
+usageRouter.post("/reserve", async (req, res) => {
+  const accountId = res.locals.account.id;
+  const { externalUserId, units, requestId, ttlSeconds = 300 } = req.body ?? {};
+
+  if (
+    typeof externalUserId !== "string" ||
+    externalUserId.trim().length === 0 ||
+    externalUserId.length > 150 ||
+    typeof requestId !== "string" ||
+    requestId.trim().length === 0 ||
+    requestId.length > 150 ||
+    typeof units !== "number" ||
+    !Number.isSafeInteger(units) ||
+    units <= 0 ||
+    !Number.isInteger(ttlSeconds) ||
+    ttlSeconds < 1 ||
+    ttlSeconds > 3600
+  ) {
+    res.status(400).json({
+      error:
+        "externalUserId, requestId and units (positive integer) are required; " +
+        "ttlSeconds must be an integer 1-3600",
+    });
+    return;
+  }
+
+  try {
+    const outcome = await reserveUnits({
+      accountId,
+      externalUserId: externalUserId.trim(),
+      units,
+      requestId: requestId.trim(),
+      ttlSeconds,
+    });
+
+    if (outcome.kind === "user_not_found") {
+      res.status(404).json({ error: "User not found" });
+      return;
+    }
+
+    if (outcome.kind === "request_id_conflict") {
+      res.status(409).json({
+        error: "requestId was already used with a different user or units",
+      });
+      return;
+    }
+
+    const { kind, ...body } = outcome;
+    res.status(200).json({ requestId: requestId.trim(), units, ...body });
+  } catch (error) {
+    console.error("Reservation failed:", error);
     res.status(500).json({ error: "Internal server error" });
   }
 });

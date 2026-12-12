@@ -10,10 +10,14 @@ export interface LevelState {
   monthlyAllowance: number;
   maxUnitsPerRequest: number;
   consumedUnits: number;
+  reservedUnits: number;
 }
 
 export function remainingUnits(level: LevelState): number {
-  return Math.max(0, level.monthlyAllowance - level.consumedUnits);
+  return Math.max(
+    0,
+    level.monthlyAllowance - level.consumedUnits - level.reservedUnits
+  );
 }
 
 export function evaluate(

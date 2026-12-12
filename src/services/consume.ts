@@ -34,6 +34,7 @@ export type ConsumeOutcome =
 
 interface CounterRow {
   consumed_units: number;
+  reserved_units: number;
 }
 
 // Current limits and, when this requestId was seen before, the stored
@@ -107,7 +108,7 @@ async function decide(
   //    requests of the same account are processed one at a time.
   const accountCounter = await client.query<CounterRow>(
     `
-    SELECT consumed_units FROM usage_counters
+    SELECT consumed_units, reserved_units FROM usage_counters
     WHERE account_id = $1 AND user_id IS NULL
       AND month_start = ${MONTH_START}
     FOR UPDATE
@@ -116,7 +117,7 @@ async function decide(
   );
   const userCounter = await client.query<CounterRow>(
     `
-    SELECT consumed_units FROM usage_counters
+    SELECT consumed_units, reserved_units FROM usage_counters
     WHERE account_id = $1 AND user_id = $2
       AND month_start = ${MONTH_START}
     FOR UPDATE
@@ -163,11 +164,13 @@ async function decide(
     monthlyAllowance: state.account_allowance,
     maxUnitsPerRequest: state.account_max,
     consumedUnits: accountUsed.consumed_units,
+    reservedUnits: accountUsed.reserved_units,
   };
   const user: LevelState = {
     monthlyAllowance: state.user_allowance,
     maxUnitsPerRequest: state.user_max,
     consumedUnits: userUsed.consumed_units,
+    reservedUnits: userUsed.reserved_units,
   };
 
   // 5. Idempotency.

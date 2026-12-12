@@ -24,6 +24,7 @@ export interface PlanView {
 export interface LevelUsage {
   plan: PlanView;
   consumedUnits: number;
+  reservedUnits: number;
   remainingUnits: number | null;
 }
 
@@ -35,6 +36,7 @@ interface LevelRow {
   monthly_allowance: number;
   max_units_per_request: number;
   consumed_units: number;
+  reserved_units: number;
 }
 
 function toLevelUsage(row: LevelRow): LevelUsage {
@@ -46,11 +48,13 @@ function toLevelUsage(row: LevelRow): LevelUsage {
       maxUnitsPerRequest: row.max_units_per_request,
     },
     consumedUnits: row.consumed_units,
+    reservedUnits: row.reserved_units,
     remainingUnits: row.is_current
       ? remainingUnits({
           monthlyAllowance: row.monthly_allowance,
           maxUnitsPerRequest: row.max_units_per_request,
           consumedUnits: row.consumed_units,
+          reservedUnits: row.reserved_units,
         })
       : null,
   };
@@ -66,7 +70,8 @@ export async function getAccountUsage(accountId: string, month: string | null) {
            a.name AS account_name,
            p.id AS plan_id, p.name AS plan_name,
            p.monthly_allowance, p.max_units_per_request,
-           COALESCE(c.consumed_units, 0) AS consumed_units
+           COALESCE(c.consumed_units, 0) AS consumed_units,
+           COALESCE(c.reserved_units, 0) AS reserved_units
     FROM m
     JOIN accounts a ON a.id = $1
     JOIN plans p ON p.id = a.plan_id
@@ -102,7 +107,8 @@ export async function listUserUsage(
              u.id AS user_id, u.external_user_id,
              p.id AS plan_id, p.name AS plan_name,
              p.monthly_allowance, p.max_units_per_request,
-             COALESCE(c.consumed_units, 0) AS consumed_units
+             COALESCE(c.consumed_units, 0) AS consumed_units,
+             COALESCE(c.reserved_units, 0) AS reserved_units
       FROM m
       JOIN users u ON u.account_id = $1
       JOIN plans p ON p.id = u.plan_id
@@ -148,7 +154,8 @@ export async function getUserUsage(
            u.id AS user_id, u.external_user_id,
            p.id AS plan_id, p.name AS plan_name,
            p.monthly_allowance, p.max_units_per_request,
-           COALESCE(c.consumed_units, 0) AS consumed_units
+           COALESCE(c.consumed_units, 0) AS consumed_units,
+           COALESCE(c.reserved_units, 0) AS reserved_units
     FROM m
     JOIN users u ON u.account_id = $1 AND u.external_user_id = $3
     JOIN plans p ON p.id = u.plan_id

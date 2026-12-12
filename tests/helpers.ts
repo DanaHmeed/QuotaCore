@@ -227,6 +227,10 @@ export async function teardown(): Promise<void> {
     try {
       await client.query("BEGIN");
       await client.query(
+        `DELETE FROM usage_reservations WHERE account_id = ANY($1::uuid[])`,
+        [ids]
+      );
+      await client.query(
         `DELETE FROM consumption_requests WHERE account_id = ANY($1::uuid[])`,
         [ids]
       );
